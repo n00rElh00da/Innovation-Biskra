@@ -1,0 +1,15 @@
+export type Role = "inventor" | "admin";
+export type Validation = "Draft" | "Pending" | "Approved" | "Rejected";
+export const stages = ["Idea", "Prototype", "Pilot", "Commercialisation"] as const;
+export type Progress = (typeof stages)[number];
+export interface Decision { decision: "Approved" | "Rejected"; adminId: string; at: string; reason?: string }
+export interface Project { id: string; ownerId: string; title: string; description: string; domain: string; faculty: string; progress: Progress; validation: Validation; history: Decision[]; type: string; date: string; objectives?: string; keywords?: string; supervisor?: string; team?: { name: string; role: string }[]; files?: { name: string; size: number }[] }
+export type NewProject = Pick<Project, "ownerId" | "title" | "description" | "domain" | "faculty" | "progress" | "type" | "date" | "objectives" | "keywords" | "supervisor" | "team" | "files">;
+export interface ProjectService {
+  list(): Promise<Project[]>;
+  create(data: NewProject): Promise<Project>;
+  update(id: string, data: NewProject): Promise<Project>;
+  setProgress(id: string, progress: Progress): Promise<Project>;
+  submit(id: string): Promise<Project>;
+  review(id: string, d: Omit<Decision, "at">): Promise<Project>;
+}
