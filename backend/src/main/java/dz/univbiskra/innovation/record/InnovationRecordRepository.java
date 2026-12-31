@@ -3,6 +3,7 @@ package dz.univbiskra.innovation.record;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -29,6 +30,8 @@ public interface InnovationRecordRepository extends JpaRepository<InnovationReco
 	long countByOwnerIdAndKindAndValidation(UUID ownerId, RecordKind kind, ProjectValidation validation);
 
 	long countByKindAndStatusNot(RecordKind kind, String status);
+
+	long countByKindAndStatusIn(RecordKind kind, Collection<String> statuses);
 
 	long countByKindAndStatus(RecordKind kind, String status);
 

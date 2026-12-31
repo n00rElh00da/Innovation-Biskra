@@ -15,6 +15,14 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+Run the automated API-mode browser workflows with:
+
+```powershell
+npm run test:e2e
+```
+
+Playwright starts a local Next.js development server and stubs the API, so these tests do not require the backend or database. Install the Chromium browser once with `npx playwright install chromium` if Playwright reports that the browser executable is missing.
+
 ## Data modes
 
 The checked-in `.env.example` selects mock mode:

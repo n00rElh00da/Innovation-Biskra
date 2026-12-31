@@ -83,6 +83,12 @@ All routes use the `/api/v1` base path. Unless marked public, they require a sig
 | `GET /files/{id}/download` | Owner or admin | Stream an attachment with safe download headers; access is logged |
 | `DELETE /files/{id}` | Owner or admin | Tombstone attachment metadata and remove bytes; allowed only for draft/rejected records |
 
+### Dashboard metric definitions
+
+`GET /dashboard/me` returns the authenticated user's own project, patent, and startup totals, each broken down into draft, approved, pending, and rejected records. `GET /dashboard/admin` is restricted to administrators and returns institution-wide project status counts, active `USER` accounts, pending project/patent/startup reviews, patents with filing activity (`Filed`, `Under Evaluation`, or `Granted`), granted patents, registered startups, and startups with nonblank labels. Granted patents are included in the filing-activity count.
+
+Active accounts are not inventor profiles. The current data model does not provide a normalized inventor-profile count, monthly submission history, or review-trend metric, so those metrics are not exposed. Dashboard aggregates have no separate CSV export; project, patent, and startup exports are independently restricted to the requesting user's records or the administrator's institutional scope.
+
 Project and record writes have separate `publicTitle` and optional `publicAbstract` fields. A nonblank public title different from the private title is required before submission. Approval automatically makes the allowlisted summary public. The summary includes only its ID, record type, public title, optional public abstract, and project domain/faculty/category; internal titles, full descriptions, collaborators, patent filing data, startup details, review history, and attachments are omitted. Existing approved records without a public-safe title remain private.
 
 The public listing accepts `type`, `domain`, `faculty`, `q`, `page`, and `size` filters. Public list/detail queries select only summary projections from approved records; no public detailed CSV endpoint is provided. CSV clients must send `Accept: text/csv`. Project CSV supports optional `faculty`, `domain`, `type`, `validation`, `from`, and `to` filters. Dashboard and private export scopes are enforced server-side.

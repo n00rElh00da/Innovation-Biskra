@@ -5,7 +5,7 @@ public final class DashboardResponse {
 	private DashboardResponse() {
 	}
 
-	public record StatusCounts(long total, long approved, long pending, long rejected) {
+	public record StatusCounts(long total, long draft, long approved, long pending, long rejected) {
 	}
 
 	public record Personal(
@@ -16,10 +16,11 @@ public final class DashboardResponse {
 
 	public record Institution(
 			StatusCounts projects,
-			long inventors,
-			long patentsFiled,
+			long activeUsers,
+			long pendingReviews,
+			long patentsWithFilingActivity,
 			long patentsGranted,
 			long startups,
-			long labels) {
+			long startupsWithLabels) {
 	}
 }

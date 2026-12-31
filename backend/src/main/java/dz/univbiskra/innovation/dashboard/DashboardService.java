@@ -1,6 +1,7 @@
 package dz.univbiskra.innovation.dashboard;
 
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -47,10 +48,16 @@ public class DashboardService {
 		if (actor.role() != UserRole.ADMIN) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access is required.");
 		}
+		long pendingReviews = projects.countByValidation(ProjectValidation.PENDING)
+				+ records.countByKindAndValidation(RecordKind.PATENT, ProjectValidation.PENDING)
+				+ records.countByKindAndValidation(RecordKind.STARTUP, ProjectValidation.PENDING);
 		return new Institution(
 				projectCounts(null),
 				accounts.countByRoleAndActiveTrue(UserRole.USER),
-				records.countByKindAndStatusNot(RecordKind.PATENT, "In Preparation"),
+				pendingReviews,
+				records.countByKindAndStatusIn(
+						RecordKind.PATENT,
+						List.of("Filed", "Under Evaluation", "Granted")),
 				records.countByKindAndStatus(RecordKind.PATENT, "Granted"),
 				records.countByKind(RecordKind.STARTUP),
 				records.countByKindAndLabelIsNotNull(RecordKind.STARTUP));
@@ -60,12 +67,14 @@ public class DashboardService {
 		if (ownerId == null) {
 			return new StatusCounts(
 					projects.count(),
+					projects.countByValidation(ProjectValidation.DRAFT),
 					projects.countByValidation(ProjectValidation.APPROVED),
 					projects.countByValidation(ProjectValidation.PENDING),
 					projects.countByValidation(ProjectValidation.REJECTED));
 		}
 		return new StatusCounts(
 				projects.countByOwnerId(ownerId),
+				projects.countByOwnerIdAndValidation(ownerId, ProjectValidation.DRAFT),
 				projects.countByOwnerIdAndValidation(ownerId, ProjectValidation.APPROVED),
 				projects.countByOwnerIdAndValidation(ownerId, ProjectValidation.PENDING),
 				projects.countByOwnerIdAndValidation(ownerId, ProjectValidation.REJECTED));
@@ -74,6 +83,7 @@ public class DashboardService {
 	private StatusCounts recordCounts(RecordKind kind, UUID ownerId) {
 		return new StatusCounts(
 				records.countByOwnerIdAndKind(ownerId, kind),
+				records.countByOwnerIdAndKindAndValidation(ownerId, kind, ProjectValidation.DRAFT),
 				records.countByOwnerIdAndKindAndValidation(ownerId, kind, ProjectValidation.APPROVED),
 				records.countByOwnerIdAndKindAndValidation(ownerId, kind, ProjectValidation.PENDING),
 				records.countByOwnerIdAndKindAndValidation(ownerId, kind, ProjectValidation.REJECTED));

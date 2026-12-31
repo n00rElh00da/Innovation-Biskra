@@ -162,7 +162,9 @@ class DomainApiIT {
 
 		JsonNode ownerDashboard = json(owner.request("GET", "/api/v1/dashboard/me", null));
 		assertEquals(1, ownerDashboard.get("projects").get("total").asLong());
+		assertEquals(1, ownerDashboard.get("projects").get("draft").asLong());
 		assertEquals(0, ownerDashboard.get("projects").get("pending").asLong());
+		assertFalse(ownerDashboard.has("activeUsers"));
 		assertEquals(403, owner.request("GET", "/api/v1/dashboard/admin", null).statusCode());
 
 		HttpResponse<String> csv = owner.request("GET", "/api/v1/exports/projects.csv", null);
@@ -172,9 +174,128 @@ class DomainApiIT {
 
 		JsonNode institution = json(admin.request("GET", "/api/v1/dashboard/admin", null));
 		assertTrue(institution.get("projects").get("total").asLong() >= 2);
-		assertTrue(institution.get("inventors").asLong() >= 2);
+		assertTrue(institution.get("activeUsers").asLong() >= 2);
+		assertFalse(institution.has("inventors"));
 		assertTrue(admin.request("GET", "/api/v1/exports/patents.csv", null).body().contains("reference"));
 		assertTrue(admin.request("GET", "/api/v1/exports/startups.csv", null).body().contains("reference"));
+	}
+
+	@Test
+	void dashboardMetricsIncludeCompleteStatusesAndUsePreciseInstitutionDefinitions() throws Exception {
+		Actor owner = actor(UserRole.USER);
+		Actor admin = actor(UserRole.ADMIN);
+		JsonNode baseline = json(admin.request("GET", "/api/v1/dashboard/admin", null));
+		long activeUsersBefore = baseline.get("activeUsers").asLong();
+
+		UUID inactiveId = UUID.randomUUID();
+		accounts.save(new UserAccount(
+				inactiveId,
+				"inactive." + inactiveId + "@example.dz",
+				"Inactive user",
+				passwordEncoder.encode("correct-horse-27"),
+				UserRole.USER,
+				false));
+
+		owner.request("POST", "/api/v1/projects", projectBody(
+				"Draft metric project", "A sufficiently detailed draft project description.", null));
+		String pendingProjectId = json(owner.request(
+				"POST",
+				"/api/v1/projects",
+				projectBody("Pending metric project", "A sufficiently detailed pending project description.", null)))
+				.get("id").asText();
+		String approvedProjectId = json(owner.request(
+				"POST",
+				"/api/v1/projects",
+				projectBody("Approved metric project", "A sufficiently detailed approved project description.", null)))
+				.get("id").asText();
+		String rejectedProjectId = json(owner.request(
+				"POST",
+				"/api/v1/projects",
+				projectBody("Rejected metric project", "A sufficiently detailed rejected project description.", null)))
+				.get("id").asText();
+
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/projects/" + pendingProjectId + "/submit", Map.of()).statusCode());
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/projects/" + approvedProjectId + "/submit", Map.of()).statusCode());
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/projects/" + rejectedProjectId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/projects/" + approvedProjectId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/projects/" + rejectedProjectId + "/reviews",
+				Map.of("decision", "Rejected", "reason", "Needs revision.")).statusCode());
+
+		String pendingPatentId = json(owner.request(
+				"POST",
+				"/api/v1/patents",
+				recordBody("Filed metric patent", "DZ-FILED", "Filed", Map.of()))).get("id").asText();
+		String grantedPatentId = json(owner.request(
+				"POST",
+				"/api/v1/patents",
+				recordBody("Granted metric patent", "DZ-GRANTED", "Granted", Map.of()))).get("id").asText();
+		owner.request(
+				"POST",
+				"/api/v1/patents",
+				recordBody("Preparation metric patent", "DZ-PREP", "In Preparation", Map.of()));
+		owner.request(
+				"POST",
+				"/api/v1/patents",
+				recordBody("Evaluating metric patent", "DZ-EVALUATING", "Under Evaluation", Map.of()));
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/patents/" + pendingPatentId + "/submit", Map.of()).statusCode());
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/patents/" + grantedPatentId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/patents/" + grantedPatentId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+
+		Map<String, Object> startup = new LinkedHashMap<>(
+				recordBody("Pending metric startup", "AgriTech", "SARL", Map.of()));
+		startup.put("label", "Water efficient");
+		String startupId = json(owner.request("POST", "/api/v1/startups", startup)).get("id").asText();
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/startups/" + startupId + "/submit", Map.of()).statusCode());
+
+		JsonNode personal = json(owner.request("GET", "/api/v1/dashboard/me", null));
+		JsonNode personalProjects = personal.get("projects");
+		assertEquals(4, personalProjects.get("total").asLong());
+		assertEquals(1, personalProjects.get("draft").asLong());
+		assertEquals(1, personalProjects.get("approved").asLong());
+		assertEquals(1, personalProjects.get("pending").asLong());
+		assertEquals(1, personalProjects.get("rejected").asLong());
+		assertEquals(4, personal.get("patents").get("total").asLong());
+		assertEquals(2, personal.get("patents").get("draft").asLong());
+		assertEquals(1, personal.get("patents").get("pending").asLong());
+		assertEquals(1, personal.get("patents").get("approved").asLong());
+		assertEquals(1, personal.get("startups").get("pending").asLong());
+
+		JsonNode institution = json(admin.request("GET", "/api/v1/dashboard/admin", null));
+		assertEquals(baseline.get("projects").get("total").asLong() + 4,
+				institution.get("projects").get("total").asLong());
+		assertEquals(baseline.get("projects").get("draft").asLong() + 1,
+				institution.get("projects").get("draft").asLong());
+		assertEquals(baseline.get("projects").get("approved").asLong() + 1,
+				institution.get("projects").get("approved").asLong());
+		assertEquals(baseline.get("projects").get("pending").asLong() + 1,
+				institution.get("projects").get("pending").asLong());
+		assertEquals(baseline.get("projects").get("rejected").asLong() + 1,
+				institution.get("projects").get("rejected").asLong());
+		assertEquals(activeUsersBefore, institution.get("activeUsers").asLong());
+		assertEquals(baseline.get("pendingReviews").asLong() + 3,
+				institution.get("pendingReviews").asLong());
+		assertEquals(baseline.get("patentsWithFilingActivity").asLong() + 3,
+				institution.get("patentsWithFilingActivity").asLong());
+		assertEquals(baseline.get("patentsGranted").asLong() + 1,
+				institution.get("patentsGranted").asLong());
+		assertEquals(baseline.get("startups").asLong() + 1, institution.get("startups").asLong());
+		assertEquals(baseline.get("startupsWithLabels").asLong() + 1,
+				institution.get("startupsWithLabels").asLong());
+		assertFalse(institution.has("inventors"));
 	}
 
 	@Test
