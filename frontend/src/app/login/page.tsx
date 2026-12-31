@@ -8,9 +8,9 @@ export default function Login() {
   const router = useRouter(), t = useT();
   const [error, setError] = useState("");
   return <AuthLayout><Tabs active="login" />
-    <form className="space-y-4" onSubmit={e => {
+    <form className="space-y-4" onSubmit={async e => {
       e.preventDefault(); const f = new FormData(e.currentTarget);
-      try { const u = auth.login(String(f.get("email")), String(f.get("password"))); router.push(u.role === "admin" ? "/admin/dashboard" : "/projects"); }
+      try { const u = await auth.login(String(f.get("email")), String(f.get("password"))); router.push(u.role === "admin" ? "/admin/dashboard" : "/projects"); }
       catch (x) { setError((x as Error).message); }
     }}>
       <label className="block">{t("email")}<input name="email" type="email" required className="field" /></label>

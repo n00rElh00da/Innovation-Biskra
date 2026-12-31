@@ -20,11 +20,25 @@ spring:
   mongodb:
     uri: ${MONGODB_URI}
     auto-index-creation: false
+  session:
+    store-type: jdbc
+    timeout: ${SESSION_TIMEOUT:30m}
+    jdbc:
+      initialize-schema: never
+      table-name: SPRING_SESSION
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8000}
   forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        name: INNOVATION_SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
   error:
     include-message: never
     include-binding-errors: never
@@ -51,6 +65,10 @@ springdoc:
     path: /api/openapi
   swagger-ui:
     path: /api/docs
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 logging:
   pattern:

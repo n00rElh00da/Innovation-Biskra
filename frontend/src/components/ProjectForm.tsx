@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { stages } from "@/types";
 import type { NewProject, Progress, Project } from "@/types";
+import { isApiMode } from "@/services/api";
 export function ProjectForm({ ownerId, initial, onSave }: { ownerId: string; initial?: Project; onSave: (p: NewProject) => Promise<unknown> }) {
   const [team, setTeam] = useState(initial?.team ?? []), [files, setFiles] = useState(initial?.files ?? []), [msg, setMsg] = useState("");
   const [name, setName] = useState(""), [role, setRole] = useState("");
@@ -25,10 +26,11 @@ export function ProjectForm({ ownerId, initial, onSave }: { ownerId: string; ini
       {team.map((m, i) => <p key={i} className="flex justify-between">{m.name} · {m.role}<button type="button" className="btn-quiet" onClick={() => setTeam(team.filter((_, j) => j !== i))}>Remove</button></p>)}
       <div className="flex flex-wrap gap-2"><input aria-label="Member name" placeholder="Member name" value={name} onChange={e => setName(e.target.value)} className="field !w-auto" /><input aria-label="Member role" placeholder="Role" value={role} onChange={e => setRole(e.target.value)} className="field !w-auto" /><button type="button" className="btn-quiet" onClick={() => { if (name.trim()) { setTeam([...team, { name: name.trim(), role: role.trim() || "Member" }]); setName(""); setRole(""); } }}>Add member</button></div>
     </fieldset>
-    <label>Supporting documents (PDF, PNG or JPG, up to 5 MB)<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" className="field" onChange={e => {
+    {!isApiMode && <label>Supporting documents (PDF, PNG or JPG, up to 5 MB)<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" className="field" onChange={e => {
       const picked = Array.from(e.target.files ?? []), ok = picked.filter(f => /\.(pdf|png|jpe?g)$/i.test(f.name) && f.size <= 5e6);
       setFiles([...files, ...ok.map(f => ({ name: f.name, size: f.size }))]); setMsg(ok.length < picked.length ? "Some files were refused (type or size)." : ""); e.target.value = "";
-    }} /></label>
+    }} /></label>}
+    {isApiMode && <p className="text-sm">File uploads will be enabled in the upload phase.</p>}
     {files.map((f, i) => <p key={i} className="flex justify-between">{f.name}<button type="button" className="btn-quiet" onClick={() => setFiles(files.filter((_, j) => j !== i))}>Remove</button></p>)}
     <button className="btn justify-self-start">{initial ? "Save changes" : "Save as draft"}</button>{msg && <p role="status">{msg}</p>}
   </form>;

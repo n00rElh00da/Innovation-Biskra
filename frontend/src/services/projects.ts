@@ -1,5 +1,7 @@
 import { stages } from "@/types";
 import type { Project, ProjectService, Validation } from "@/types";
+import { apiRequest, isApiMode } from "./api";
+import { toList } from "./toList";
 const domains = ["AgriTech", "Renewable Energy", "Health", "Water", "Materials"];
 const faculties = ["Exact Sciences", "Science and Technology", "Economics"];
 const states: Validation[] = ["Approved", "Pending", "Draft", "Rejected"];
@@ -33,18 +35,12 @@ const mock: ProjectService = {
     return change(id, ["Pending"], p => ({ ...p, validation: d.decision, history: [...p.history, { ...d, at: new Date().toISOString() }] }));
   },
 };
-import { toList } from "./toList";
-async function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
-  const r = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api"}${path}`, { method: method ?? (body ? "POST" : "GET"), credentials: "include", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error(`Request failed (${r.status})`);
-  return r.json() as Promise<T>;
-}
 const http: ProjectService = {
-  list: async () => toList<Project>(await call("/projects")),
-  create: d => call("/projects", d),
-  update: (id, d) => call(`/projects/${id}`, d, "PUT"),
-  setProgress: (id, progress) => call(`/projects/${id}/progress`, { progress }, "PATCH"),
-  submit: id => call(`/projects/${id}/submit`, {}),
-  review: (id, d) => call(`/projects/${id}/reviews`, d),
+  list: async () => toList<Project>(await apiRequest<unknown>("/projects")),
+  create: ({ ownerId: _ownerId, ...data }) => apiRequest<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, { ownerId: _ownerId, ...data }) => apiRequest<Project>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  setProgress: (id, progress) => apiRequest<Project>(`/projects/${id}/progress`, { method: "PATCH", body: JSON.stringify({ progress }) }),
+  submit: id => apiRequest<Project>(`/projects/${id}/submit`, { method: "POST" }),
+  review: (id, { decision, reason }) => apiRequest<Project>(`/projects/${id}/reviews`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
 };
-export const projectService = process.env.NEXT_PUBLIC_DATA_MODE === "api" ? http : mock;
+export const projectService = isApiMode ? http : mock;

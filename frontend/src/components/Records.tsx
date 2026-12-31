@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { recordService as service, type Entry, type Kind } from "@/services/records";
 import { Badge } from "./ui";
+import { downloadRecordCsv } from "./Stats";
+import { isApiMode } from "@/services/api";
 const extra: Record<Kind, [string, string, string?][]> = {
   patents: [["filingDate", "Filing date", "date"], ["organization", "Filing organization"], ["inventors", "Inventors, comma separated"], ["project", "Related project"]],
   startups: [["created", "Creation date", "date"], ["structure", "Accompanying structure"], ["products", "Products or services"], ["partners", "Partners"], ["project", "Related project"]],
@@ -26,18 +28,23 @@ function Form({ kind, ownerId, initial, onSave }: { kind: Kind; ownerId: string;
     <select name="status" aria-label={patent ? "Patent status" : "Legal status"} defaultValue={initial?.status} className="field">{(patent ? ["In Preparation", "Filed", "Under Evaluation", "Granted"] : ["SARL", "EURL", "SPA", "Auto-entrepreneur"]).map(v => <option key={v}>{v}</option>)}</select>
     {!patent && <input name="label" aria-label="Label" placeholder="Label (optional)" defaultValue={initial?.label} className="field" />}
     {extra[kind].map(([k, label, type]) => <label key={k} className="text-sm">{label}<input name={k} type={type ?? "text"} defaultValue={initial?.details[k]} className="field" /></label>)}
-    <label className="text-sm">Documents (PDF, PNG, JPG, up to 5 MB)<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" className="field" onChange={e => {
+    {!isApiMode && <label className="text-sm">Documents (PDF, PNG, JPG, up to 5 MB)<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" className="field" onChange={e => {
       const all = Array.from(e.target.files ?? []), ok = all.filter(x => /\.(pdf|png|jpe?g)$/i.test(x.name) && x.size <= 5e6);
       setFiles([...files, ...ok.map(x => ({ name: x.name, size: x.size }))]); setNote(ok.length < all.length ? "Some files were refused." : ""); e.target.value = "";
-    }} /></label>
+    }} /></label>}
+    {isApiMode && <p className="text-sm">File uploads will be enabled in the upload phase.</p>}
     {files.map((x, i) => <p key={i} className="flex justify-between">{x.name}<button type="button" className="btn-quiet" onClick={() => setFiles(files.filter((_, j) => j !== i))}>Remove</button></p>)}
     <button className="btn justify-self-start">{initial ? "Save changes" : patent ? "Add patent" : "Add startup"}</button>{note && <p role="status">{note}</p>}
   </form>;
 }
 const editable = (e: Entry) => e.validation === "Draft" || e.validation === "Rejected";
 export function Records({ kind, userId }: { kind: Kind; userId: string }) {
-  const { items, error, run } = useRecords(kind), mine = items?.filter(e => e.ownerId === userId);
-  return <><Form kind={kind} ownerId={userId} onSave={run} />{error && <p role="alert">{error}</p>}
+  const { items, error, run } = useRecords(kind), mine = items?.filter(e => e.ownerId === userId), [exportError, setExportError] = useState("");
+  return <><Form kind={kind} ownerId={userId} onSave={run} />{error && <p role="alert">{error}</p>}{exportError && <p role="alert">{exportError}</p>}
+    {mine?.length ? <button className="btn my-3" onClick={async () => {
+      try { await downloadRecordCsv(kind, mine); setExportError(""); }
+      catch (reason) { setExportError((reason as Error).message); }
+    }}>Export my authorized {kind} CSV</button> : null}
     {!mine ? <p>Loading…</p> : !mine.length ? <p>Nothing here yet.</p> : mine.map(e => <article key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-3">
       <Link className="font-bold underline" href={`/${kind}/${e.id}`}>{e.title}</Link><span>{e.ref} · {e.status} <Badge value={e.validation} /></span>
       {editable(e) && <button className="btn-quiet" onClick={() => run(service.submit(kind, e.id))}>Submit for review</button>}</article>)}</>;

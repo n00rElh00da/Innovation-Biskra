@@ -1,5 +1,13 @@
 server:
   address: 0.0.0.0
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
 logging:
   level:

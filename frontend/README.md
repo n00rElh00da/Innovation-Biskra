@@ -1,9 +1,40 @@
-# Innovation Hub (partial frontend)
-Run: `npm install`, then `npm run dev`. Demo: inventor@demo.dz / admin@demo.dz, password demo1234.
-Nginx serves the API under /api (Spring Boot on 127.0.0.1:8000). Project endpoints add PUT /projects/{id}.
-In api mode, auth and profiles are still mock, documents are not uploaded, and statistics are counted in the browser (move them to SQL behind /api/statistics).
-Patents and startups: POST/PUT /{kind}, POST /{kind}/{id}/submit and /reviews. Progress: PATCH /projects/{id}/progress.
-Routes: /patents/[id], /startups/[id], /register, /profile, /projects/[id], /admin/projects, /admin/history, /, /innovation, /login, /dashboard, /projects, /patents, /startups, /admin/dashboard, /admin/reviews.
-Also GET/POST /patents and /startups.
-Spring Boot: set NEXT_PUBLIC_DATA_MODE=api. Endpoints: GET/POST /projects, POST /projects/{id}/submit, POST /projects/{id}/reviews.
-Limits: sign-in is mock even in api mode; route guards are client-side only, so the backend must enforce authorization and take owner/admin ids from the session.
+# Innovation Biskra frontend
+
+Next.js 16 / React 19 client for the Innovation Biskra platform. It offers a browser-only mock mode for demos and an API mode backed by the Spring Boot service.
+
+## Requirements and development
+
+- Node.js 20.9 or newer
+- npm
+- For API mode: the backend and its PostgreSQL/MongoDB dependencies must be running
+
+```powershell
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Data modes
+
+The checked-in `.env.example` selects mock mode:
+
+```dotenv
+NEXT_PUBLIC_DATA_MODE=mock
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+For API mode, copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_DATA_MODE=api`, confirm `NEXT_PUBLIC_API_BASE_URL` points to the backend's `/api/v1` base path, and restart Next.js. The backend must allow the exact frontend origin in `CORS_ALLOWED_ORIGINS`.
+
+API mode uses credentialed HTTP requests and CSRF tokens for session authentication and state-changing operations. It connects account registration/login/logout, profiles, projects, patents, startups, review actions, dashboards, and authorized CSV exports to backend APIs. The API—not client-provided owner or reviewer IDs—determines access and record ownership.
+
+Mock-only credentials are `inventor@demo.dz` and `admin@demo.dz`, both using `demo1234`. Do not use these demo credentials with a deployed service. In API mode, register a user normally; administrator accounts must be promoted by a trusted database operator as documented in `backend/README.md`.
+
+## Current limitations
+
+- The approved-record public directory is unavailable in API mode until the safe-publication API is implemented. The mock directory is only demonstration data.
+- Binary file uploads are not implemented. API mode disables new file inputs; any existing attachment fields are metadata only.
+- Mock mode persists sample and user data in browser `localStorage`; it is not a multi-user storage option.
+- Production hosting and deployment have not yet been validated.
+
+See the root README and `backend/README.md` for full project setup and backend API details.

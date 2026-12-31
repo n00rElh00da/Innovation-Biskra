@@ -34,4 +34,4 @@ function Projects({ userId }: { userId: string }) {
     </div>
   </>;
 }
-export default function Page() { return <Shell role="inventor" title="My projects">{u => <Projects userId={u.id} />}</Shell>; }
+export default function Page() { return <Shell role="user" title="My projects">{u => <Projects userId={u.id} />}</Shell>; }

@@ -16,4 +16,4 @@ function View({ userId }: { userId: string }) {
     <details className="card mb-4"><summary className="cursor-pointer font-bold">Edit (returns the project to Draft)</summary><ProjectForm ownerId={userId} initial={p} onSave={d => projectService.update(p.id, d)} /></details><div className="card"><p>{p.description}</p><p className="mt-3">{p.type} · {p.domain} · {p.faculty}</p><p>Supervisor: {p.supervisor || "not set"}</p><p>Team: {p.team?.map(m => `${m.name} (${m.role})`).join(", ") || "none"}</p><p>Documents: {p.files?.map(f => f.name).join(", ") || "none"}</p></div>
   </>;
 }
-export default function Page() { return <Shell role="inventor" title="Project details">{u => <View userId={u.id} />}</Shell>; }
+export default function Page() { return <Shell role="user" title="Project details">{u => <View userId={u.id} />}</Shell>; }

@@ -1,4 +1,6 @@
 import type { Decision, Validation } from "@/types";
+import { apiRequest, isApiMode } from "./api";
+import { toList } from "./toList";
 export type Kind = "patents" | "startups";
 export interface Entry { id: string; ownerId: string; title: string; ref: string; status: string; label?: string; validation: Validation; history: Decision[]; details: Record<string, string>; files: { name: string; size: number }[] }
 export type EntryInput = Pick<Entry, "ownerId" | "title" | "ref" | "status" | "label" | "details" | "files">;
@@ -28,16 +30,14 @@ const mock: RecordService = {
     change(k, id, ["Pending"], e => ({ ...e, validation: d.decision, history: [...e.history, { ...d, at: new Date().toISOString() }] }));
   },
 };
-async function call(path: string, method = "GET", body?: unknown) {
-  const r = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api"}/${path}`, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error(`Request failed (${r.status})`);
-  return r;
-}
-import { toList } from "./toList";
 const http: RecordService = {
-  list: async k => toList<Entry>(await (await call(k)).json()),
-  save: async (k, d, id) => { await call(id ? `${k}/${id}` : k, id ? "PUT" : "POST", d); },
-  submit: async (k, id) => { await call(`${k}/${id}/submit`, "POST"); },
-  review: async (k, id, d) => { await call(`${k}/${id}/reviews`, "POST", d); },
+  list: async k => toList<Entry>(await apiRequest<unknown>(`/${k}`)),
+  save: async (k, { ownerId: _ownerId, ...data }, id) => {
+    await apiRequest<Entry>(`/${k}${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(data) });
+  },
+  submit: async (k, id) => { await apiRequest<Entry>(`/${k}/${id}/submit`, { method: "POST" }); },
+  review: async (k, id, { decision, reason }) => {
+    await apiRequest<Entry>(`/${k}/${id}/reviews`, { method: "POST", body: JSON.stringify({ decision, reason }) });
+  },
 };
-export const recordService = process.env.NEXT_PUBLIC_DATA_MODE === "api" ? http : mock;
+export const recordService = isApiMode ? http : mock;

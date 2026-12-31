@@ -1,4 +1,4 @@
-export type Role = "inventor" | "admin";
+export type Role = "user" | "admin";
 export type Validation = "Draft" | "Pending" | "Approved" | "Rejected";
 export const stages = ["Idea", "Prototype", "Pilot", "Commercialisation"] as const;
 export type Progress = (typeof stages)[number];
