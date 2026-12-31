@@ -26,7 +26,10 @@ function Projects({ userId }: { userId: string }) {
           <ol className="my-3 grid grid-cols-4 gap-2 text-xs">{stages.map((s, i) => <li key={s} aria-current={s === p.progress ? "step" : undefined} className={`border-t-4 pt-1 ${i <= stages.indexOf(p.progress) ? "border-accent" : "border-line opacity-60"} ${s === p.progress ? "font-bold" : ""}`}>{t(s)}</li>)}</ol>
           {p.validation === "Rejected" && <p className="Rejected mb-3 rounded-lg p-3 text-sm"><b>{t("reason")}:</b> {p.history.at(-1)?.reason}</p>}
           <div className="flex flex-wrap items-center gap-3 text-sm"><span>{p.team?.length ?? 0} {t("members")} · {p.files?.length ?? 0} {t("files")}</span>
-            {(p.validation === "Draft" || p.validation === "Rejected") && <button className="btn" onClick={() => service.submit(p.id).then(load).catch((e: Error) => setError(e.message))}>{t("submit")}</button>}
+            {(p.validation === "Draft" || p.validation === "Rejected") && <button className="btn" onClick={() => {
+              if (!p.publicTitle?.trim()) return setError("Add a distinct public-safe title in project details before submitting.");
+              service.submit(p.id).then(load).catch((e: Error) => setError(e.message));
+            }}>{t("submit")}</button>}
             <Link href={`/projects/${p.id}`} className="text-accent ms-auto font-bold">{t(p.validation === "Rejected" ? "fix" : "open")}</Link></div>
         </article>)}
       </div>

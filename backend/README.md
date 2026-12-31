@@ -1,8 +1,8 @@
 # Innovation Biskra backend
 
-This is the Java 21 / Spring Boot 4.2.1 backend. It provides immediate user registration, password authentication, server-side sessions, `USER` and `ADMIN` authorities, profiles, projects, patents, startups, review workflows, scoped dashboards and CSV exports, Flyway-managed PostgreSQL schemas, MongoDB document validators and indexes, health endpoints, safe problem responses, request correlation IDs, and generated OpenAPI documentation.
+This is the Java 21 / Spring Boot 4.2.1 backend. It provides immediate user registration, password authentication, server-side sessions, `USER` and `ADMIN` authorities, profiles, projects, patents, startups, review workflows, scoped dashboards and CSV exports, safe public summary endpoints, Flyway-managed PostgreSQL schemas, MongoDB document validators and indexes, health endpoints, safe problem responses, request correlation IDs, and generated OpenAPI documentation.
 
-The frontend can use these routes in API mode. Public-safe approved-record publication, binary file storage/uploads (25 MiB per-file target), broader frontend workflow automation, and production deployment validation remain pending. Attachment fields currently store metadata only. Do not treat the application as production-ready until the remaining privacy, upload, testing, and deployment phases are complete.
+The frontend directory consumes summary-only public routes. Binary file storage/uploads (25 MiB per-file target), broader frontend workflow automation, and production deployment validation remain pending. Attachment fields currently store metadata only. Legacy approved records without a separate public title are excluded from publication. Do not treat the application as production-ready until the remaining upload, testing, and deployment phases are complete.
 
 ## Requirements
 
@@ -74,8 +74,12 @@ All routes use the `/api/v1` base path. Unless marked public, they require a sig
 | `GET /dashboard/me` | Authenticated | Status totals for the current user's projects, patents, and startups |
 | `GET /dashboard/admin` | Admin | Institution-wide counts |
 | `GET /exports/{projects\|patents\|startups}.csv` | Authenticated | Export data in the current user's authorization scope |
+| `GET /public/innovations` | Public | Paginated, allowlisted summaries of approved projects, patents, and startups |
+| `GET /public/innovations/{projects\|patents\|startups}/{id}` | Public | One approved public summary; no private detail fields |
 
-CSV clients must send `Accept: text/csv`. Project CSV supports optional `faculty`, `domain`, `type`, `validation`, `from`, and `to` query filters. Dashboard and export scopes are enforced server-side. Approved confidential records are not publicly exposed; API-mode directory remains unavailable until the safe publication API is implemented.
+Project and record writes have separate `publicTitle` and optional `publicAbstract` fields. A nonblank public title different from the private title is required before submission. Approval automatically makes the allowlisted summary public. The summary includes only its ID, record type, public title, optional public abstract, and project domain/faculty/category; internal titles, full descriptions, collaborators, patent filing data, startup details, review history, and attachments are omitted. Existing approved records without a public-safe title remain private.
+
+The public listing accepts `type`, `domain`, `faculty`, `q`, `page`, and `size` filters. Public list/detail queries select only summary projections from approved records; no public detailed CSV endpoint is provided. CSV clients must send `Accept: text/csv`. Project CSV supports optional `faculty`, `domain`, `type`, `validation`, `from`, and `to` filters. Dashboard and private export scopes are enforced server-side.
 
 ## Run and test
 

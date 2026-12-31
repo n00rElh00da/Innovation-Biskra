@@ -8,6 +8,8 @@ public record RecordResponse(
 		UUID id,
 		UUID ownerId,
 		String title,
+		String publicTitle,
+		String publicAbstract,
 		String ref,
 		String status,
 		String label,

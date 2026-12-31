@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -148,6 +149,136 @@ class DomainApiIT {
 		assertTrue(admin.request("GET", "/api/v1/exports/startups.csv", null).body().contains("reference"));
 	}
 
+	@Test
+	void publicDirectoryReturnsOnlyAllowlistedApprovedSummaries() throws Exception {
+		Actor owner = actor(UserRole.USER);
+		Actor admin = actor(UserRole.ADMIN);
+		String marker = UUID.randomUUID().toString();
+
+		Map<String, Object> missingProjectTitle = projectBody(
+				"Private draft " + marker,
+				"Private draft description is long enough for project validation.",
+				null);
+		missingProjectTitle.remove("publicTitle");
+		String missingProjectId = json(owner.request("POST", "/api/v1/projects", missingProjectTitle))
+				.get("id").asText();
+		assertEquals(400, owner.request(
+				"POST", "/api/v1/projects/" + missingProjectId + "/submit", Map.of()).statusCode());
+
+		Map<String, Object> sameTitleProject = projectBody(
+				"Same title " + marker,
+				"Private description is long enough for validation.",
+				null);
+		sameTitleProject.put("publicTitle", sameTitleProject.get("title"));
+		String sameTitleProjectId = json(owner.request("POST", "/api/v1/projects", sameTitleProject))
+				.get("id").asText();
+		assertEquals(400, owner.request(
+				"POST", "/api/v1/projects/" + sameTitleProjectId + "/submit", Map.of()).statusCode());
+
+		Map<String, Object> missingPatentTitle = new LinkedHashMap<>(recordBody(
+				"Private patent draft " + marker, "PRIVATE-REF", "In Preparation", Map.of()));
+		missingPatentTitle.remove("publicTitle");
+		String missingPatentId = json(owner.request("POST", "/api/v1/patents", missingPatentTitle))
+				.get("id").asText();
+		assertEquals(400, owner.request(
+				"POST", "/api/v1/patents/" + missingPatentId + "/submit", Map.of()).statusCode());
+
+		Map<String, Object> projectBody = projectBody(
+				"PRIVATE-" + marker + "-PROJECT",
+				"Internal description " + marker + " includes confidential technical data.",
+				null);
+		projectBody.put("publicTitle", "Safe project " + marker);
+		projectBody.put("publicAbstract", "A short public overview " + marker);
+		String projectId = json(owner.request("POST", "/api/v1/projects", projectBody)).get("id").asText();
+		assertEquals(200, owner.request("POST", "/api/v1/projects/" + projectId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/projects/" + projectId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+
+		Map<String, Object> patentBody = new LinkedHashMap<>(recordBody(
+				"PRIVATE-" + marker + "-PATENT",
+				"CONFIDENTIAL-FILING-" + marker,
+				"Filed",
+				Map.of("filingNumber", "CONFIDENTIAL-FILING-" + marker)));
+		patentBody.put("publicTitle", "Safe patent " + marker);
+		patentBody.put("publicAbstract", "Public invention overview " + marker);
+		String patentId = json(owner.request("POST", "/api/v1/patents", patentBody)).get("id").asText();
+		assertEquals(200, owner.request("POST", "/api/v1/patents/" + patentId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/patents/" + patentId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+
+		Map<String, Object> startupBody = new LinkedHashMap<>(recordBody(
+				"PRIVATE-" + marker + "-STARTUP",
+				"AgriTech",
+				"SARL",
+				Map.of("products", "Private product detail " + marker, "partners", "Private partner")));
+		startupBody.put("publicTitle", "Safe startup " + marker);
+		startupBody.put("publicAbstract", "Public startup overview " + marker);
+		String startupId = json(owner.request("POST", "/api/v1/startups", startupBody)).get("id").asText();
+		assertEquals(200, owner.request("POST", "/api/v1/startups/" + startupId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/startups/" + startupId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+
+		Map<String, Object> rejectedBody = projectBody(
+				"Rejected private title " + marker,
+				"Private rejected project description with sufficient length.",
+				null);
+		rejectedBody.put("publicTitle", "Rejected public title " + marker);
+		String rejectedId = json(owner.request("POST", "/api/v1/projects", rejectedBody)).get("id").asText();
+		assertEquals(200, owner.request("POST", "/api/v1/projects/" + rejectedId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/projects/" + rejectedId + "/reviews",
+				Map.of("decision", "Rejected", "reason", "Not suitable for publication.")).statusCode());
+
+		HttpResponse<String> response = anonymousGet(
+				"/api/v1/public/innovations?q=" + marker + "&page=0&size=1");
+		assertEquals(200, response.statusCode());
+		JsonNode page = json(response);
+		assertEquals(3, page.get("totalElements").asLong());
+		assertEquals(3, page.get("totalPages").asInt());
+		assertEquals(1, page.get("content").size());
+		Set<String> allowedFields = Set.of("id", "type", "publicTitle", "publicAbstract", "domain", "faculty", "category");
+		JsonNode publicSummary = page.get("content").get(0);
+		assertEquals(allowedFields.size(), publicSummary.size());
+		assertTrue(allowedFields.stream().allMatch(publicSummary::has));
+		assertFalse(response.body().contains("PRIVATE-" + marker));
+		assertFalse(response.body().contains("CONFIDENTIAL-FILING-" + marker));
+		assertFalse(response.body().contains("Private product detail " + marker));
+
+		HttpResponse<String> allSummaries = anonymousGet(
+				"/api/v1/public/innovations?q=" + marker + "&size=50");
+		JsonNode summaries = json(allSummaries).get("content");
+		assertEquals(3, summaries.size());
+		Set<String> publishedTypes = new java.util.HashSet<>();
+		for (JsonNode summary : summaries) {
+			assertEquals(allowedFields.size(), summary.size());
+			assertTrue(allowedFields.stream().allMatch(summary::has));
+			assertFalse(summary.has("title"));
+			assertFalse(summary.has("description"));
+			assertFalse(summary.has("ownerId"));
+			publishedTypes.add(summary.get("type").asText());
+		}
+		assertEquals(Set.of("projects", "patents", "startups"), publishedTypes);
+
+		HttpResponse<String> patents = anonymousGet(
+				"/api/v1/public/innovations?type=patents&q=" + marker);
+		assertEquals(1, json(patents).get("totalElements").asInt());
+		assertEquals("patents", json(patents).get("content").get(0).get("type").asText());
+		HttpResponse<String> domainFilter = anonymousGet(
+				"/api/v1/public/innovations?type=projects&domain=agritech&q=" + marker);
+		assertEquals(1, json(domainFilter).get("totalElements").asInt());
+		HttpResponse<String> details = anonymousGet("/api/v1/public/innovations/projects/" + projectId);
+		assertEquals(200, details.statusCode());
+		assertFalse(details.body().contains("PRIVATE-" + marker));
+		assertEquals(404, anonymousGet("/api/v1/public/innovations/projects/" + rejectedId).statusCode());
+	}
+
 	private Actor actor(UserRole role) throws Exception {
 		UUID id = UUID.randomUUID();
 		String email = role.name().toLowerCase() + "." + id + "@example.dz";
@@ -172,6 +303,8 @@ class DomainApiIT {
 	private Map<String, Object> projectBody(String title, String description, String spoofOwnerId) {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("title", title);
+		body.put("publicTitle", "Publicly shared project");
+		body.put("publicAbstract", "A brief overview for the public directory.");
 		body.put("description", description);
 		body.put("objectives", "Provide an efficient solution.");
 		body.put("domain", "AgriTech");
@@ -194,6 +327,8 @@ class DomainApiIT {
 			Map<String, String> details) {
 		return Map.of(
 				"title", title,
+				"publicTitle", "Publicly shared innovation",
+				"publicAbstract", "A brief public overview.",
 				"ref", ref,
 				"status", status,
 				"details", details,
@@ -202,6 +337,15 @@ class DomainApiIT {
 
 	private JsonNode json(HttpResponse<String> response) throws Exception {
 		return objectMapper.readTree(response.body());
+	}
+
+	private HttpResponse<String> anonymousGet(String path) throws Exception {
+		HttpRequest request = HttpRequest.newBuilder()
+				.uri(URI.create("http://127.0.0.1:" + port + path))
+				.header("Accept", "application/json")
+				.GET()
+				.build();
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
 	private final class Actor {

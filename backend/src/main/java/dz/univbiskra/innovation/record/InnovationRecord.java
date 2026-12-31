@@ -43,6 +43,12 @@ public class InnovationRecord {
 	@Column(nullable = false, length = 250)
 	private String title;
 
+	@Column(name = "public_title", length = 250)
+	private String publicTitle;
+
+	@Column(name = "public_abstract", columnDefinition = "text")
+	private String publicAbstract;
+
 	@Column(name = "reference_code", nullable = false, length = 120)
 	private String reference;
 
@@ -85,6 +91,8 @@ public class InnovationRecord {
 			UUID ownerId,
 			RecordKind kind,
 			String title,
+			String publicTitle,
+			String publicAbstract,
 			String reference,
 			String status,
 			String label,
@@ -94,6 +102,8 @@ public class InnovationRecord {
 		this.ownerId = ownerId;
 		this.kind = kind;
 		this.title = title;
+		this.publicTitle = publicTitle;
+		this.publicAbstract = publicAbstract;
 		this.reference = reference;
 		this.status = status;
 		this.label = label;
@@ -116,12 +126,16 @@ public class InnovationRecord {
 
 	public void update(
 			String title,
+			String publicTitle,
+			String publicAbstract,
 			String reference,
 			String status,
 			String label,
 			Map<String, String> details,
 			List<RecordFileMetadata> files) {
 		this.title = title;
+		this.publicTitle = publicTitle;
+		this.publicAbstract = publicAbstract;
 		this.reference = reference;
 		this.status = status;
 		this.label = label;
@@ -154,6 +168,14 @@ public class InnovationRecord {
 
 	public String getTitle() {
 		return title;
+	}
+
+	public String getPublicTitle() {
+		return publicTitle;
+	}
+
+	public String getPublicAbstract() {
+		return publicAbstract;
 	}
 
 	public String getReference() {

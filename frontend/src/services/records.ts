@@ -2,8 +2,8 @@ import type { Decision, Validation } from "@/types";
 import { apiRequest, isApiMode } from "./api";
 import { toList } from "./toList";
 export type Kind = "patents" | "startups";
-export interface Entry { id: string; ownerId: string; title: string; ref: string; status: string; label?: string; validation: Validation; history: Decision[]; details: Record<string, string>; files: { name: string; size: number }[] }
-export type EntryInput = Pick<Entry, "ownerId" | "title" | "ref" | "status" | "label" | "details" | "files">;
+export interface Entry { id: string; ownerId: string; title: string; publicTitle?: string; publicAbstract?: string; ref: string; status: string; label?: string; validation: Validation; history: Decision[]; details: Record<string, string>; files: { name: string; size: number }[] }
+export type EntryInput = Pick<Entry, "ownerId" | "title" | "publicTitle" | "publicAbstract" | "ref" | "status" | "label" | "details" | "files">;
 export interface RecordService {
   list(kind: Kind): Promise<Entry[]>;
   save(kind: Kind, data: EntryInput, id?: string): Promise<void>;

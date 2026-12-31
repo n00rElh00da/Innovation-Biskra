@@ -48,6 +48,8 @@ public class ProjectService {
 				UUID.randomUUID(),
 				actor.id(),
 				request.title().trim(),
+				trimToNull(request.publicTitle()),
+				trimToNull(request.publicAbstract()),
 				request.description().trim(),
 				trimToNull(request.objectives()),
 				request.domain().trim(),
@@ -69,6 +71,8 @@ public class ProjectService {
 		requireOwner(project, actor);
 		project.update(
 				request.title().trim(),
+				trimToNull(request.publicTitle()),
+				trimToNull(request.publicAbstract()),
 				request.description().trim(),
 				trimToNull(request.objectives()),
 				request.domain().trim(),
@@ -99,6 +103,7 @@ public class ProjectService {
 				&& project.getValidation() != ProjectValidation.REJECTED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft or rejected projects can be submitted.");
 		}
+		requirePublicTitle(project.getTitle(), project.getPublicTitle());
 		project.submit();
 		return toResponse(project);
 	}
@@ -147,6 +152,8 @@ public class ProjectService {
 				project.getId(),
 				project.getOwnerId(),
 				project.getTitle(),
+				project.getPublicTitle(),
+				project.getPublicAbstract(),
 				project.getDescription(),
 				project.getObjectives(),
 				project.getDomain(),
@@ -186,5 +193,14 @@ public class ProjectService {
 
 	private String trimToNull(String value) {
 		return value == null || value.isBlank() ? null : value.trim();
+	}
+
+	private void requirePublicTitle(String privateTitle, String publicTitle) {
+		if (publicTitle == null || publicTitle.isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A distinct public-safe title is required before submission.");
+		}
+		if (publicTitle.equalsIgnoreCase(privateTitle)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The public-safe title must differ from the private title.");
+		}
 	}
 }

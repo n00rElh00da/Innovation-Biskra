@@ -35,6 +35,12 @@ public class Project {
 	@Column(nullable = false, length = 250)
 	private String title;
 
+	@Column(name = "public_title", length = 250)
+	private String publicTitle;
+
+	@Column(name = "public_abstract", columnDefinition = "text")
+	private String publicAbstract;
+
 	@Column(nullable = false, columnDefinition = "text")
 	private String description;
 
@@ -93,6 +99,8 @@ public class Project {
 			UUID id,
 			UUID ownerId,
 			String title,
+			String publicTitle,
+			String publicAbstract,
 			String description,
 			String objectives,
 			String domain,
@@ -108,6 +116,8 @@ public class Project {
 		this.id = id;
 		this.ownerId = ownerId;
 		this.title = title;
+		this.publicTitle = publicTitle;
+		this.publicAbstract = publicAbstract;
 		this.description = description;
 		this.objectives = objectives;
 		this.domain = domain;
@@ -136,6 +146,8 @@ public class Project {
 
 	public void update(
 			String title,
+			String publicTitle,
+			String publicAbstract,
 			String description,
 			String objectives,
 			String domain,
@@ -148,6 +160,8 @@ public class Project {
 			List<ProjectTeamMember> team,
 			List<ProjectFileMetadata> files) {
 		this.title = title;
+		this.publicTitle = publicTitle;
+		this.publicAbstract = publicAbstract;
 		this.description = description;
 		this.objectives = objectives;
 		this.domain = domain;
@@ -187,6 +201,14 @@ public class Project {
 
 	public String getTitle() {
 		return title;
+	}
+
+	public String getPublicTitle() {
+		return publicTitle;
+	}
+
+	public String getPublicAbstract() {
+		return publicAbstract;
 	}
 
 	public String getDescription() {

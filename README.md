@@ -2,7 +2,7 @@
 
 Innovation Biskra is a university innovation-platform project. It is intended to help users register project ideas, track their progress, and submit projects, patents, and startups for administrative review. Approved records are intended to appear in a public directory while confidential information remains private.
 
-> **Project status:** Implementation phase 2 is complete: backend authentication, profile and domain APIs, authorization, dashboards, exports, and frontend API mode are available. Safe public publication, binary file uploads, broader automated workflows, and production deployment are still pending. This project is not production-ready.
+> **Project status:** Implementation phase 3 is complete. API mode publishes allowlisted summaries for approved projects, patents, and startups; public DTOs are separate from confidential record DTOs. Binary file uploads, broader automated workflows, and production deployment are still pending. This project is not production-ready.
 
 ## What the platform is designed to do
 
@@ -31,7 +31,7 @@ These workflows are being implemented in phases; see the status table below for 
 ### Privacy and publication rules
 
 - New accounts are intended to activate immediately; account activation is separate from submission review.
-- Approval is recorded automatically in the review workflow, but public listing remains disabled until the separate safe-publication API is implemented.
+- Approval automatically publishes only an allowlisted summary when a distinct public-safe title was supplied before submission. A separate optional public abstract is shown only when supplied.
 - Private working titles, full descriptions, technical specifications, reports, contact details, patent filing data, and attachments remain private, including after approval.
 - Users can view/export only their own authorized data; administrators can view/export institution-wide data.
 - The planned per-file upload limit is 25 MiB.
@@ -40,13 +40,13 @@ These workflows are being implemented in phases; see the status table below for 
 
 | Area | Available now |
 |---|---|
-| Frontend | Next.js App Router screens support selectable browser mock mode and API mode. API mode uses backend sessions for login, registration, profiles, projects, patents, startups, reviews, dashboards, and authorized CSV exports. |
-| Backend | Java 21 / Spring Boot 4.2.1 implements session authentication, `USER`/`ADMIN` authorization, profile and domain APIs, reviews, dashboard metrics, CSV exports, health endpoints, safe errors, and OpenAPI. |
-| Database | PostgreSQL/Flyway stores accounts, projects, patents, startups, review history, and JDBC sessions. MongoDB connection/schema foundations remain available for document-oriented data. |
-| Tests | Backend unit and Testcontainers integration tests cover authentication, profile updates, domain ownership, reviews, dashboards, and exports. Integration tests require Docker Engine. |
+| Frontend | Next.js App Router screens support selectable browser mock mode and API mode. API mode uses backend sessions for authentication, profiles, private records, reviews, dashboards, authorized CSV exports, and safe public summaries. |
+| Backend | Java 21 / Spring Boot 4.2.1 implements session authentication, `USER`/`ADMIN` authorization, profile/domain APIs, server-selected safe public projections, dashboard metrics, exports, health endpoints, safe errors, and OpenAPI. |
+| Database | PostgreSQL/Flyway stores accounts, private records, distinct public titles/abstracts, review history, and JDBC sessions. MongoDB connection/schema foundations remain available for document-oriented data. |
+| Tests | Backend unit and Testcontainers integration tests cover authentication, profile updates, domain ownership, reviews, dashboards, exports, and public-field isolation. Integration tests require Docker Engine. |
 | Production deployment | Not implemented. There is no production Compose stack, Nginx configuration, or systemd service yet. |
 
-The approved-project public-safe endpoint and binary uploads are not implemented yet. API-mode file inputs are therefore disabled; existing database fields currently represent metadata only and do not store file bytes. The public directory remains a mock-only screen until the publication API independently selects safe fields. Use API mode for multi-user backend workflows, but do not expose the service as production-ready until the remaining privacy, upload, workflow-test, and deployment phases are complete.
+The API public directory returns only approved, allowlisted summaries and excludes legacy approved records until they have a separate public-safe title. API-mode file inputs remain disabled; attachment fields are metadata only and do not store file bytes. Use API mode for multi-user workflows, but do not expose the service as production-ready until upload, broader workflow-test, and deployment phases are complete.
 
 ## Technology
 
@@ -199,7 +199,7 @@ docs/
 
 1. ~~Implement authentication and server-side authorization.~~
 2. ~~Implement domain APIs and connect the frontend.~~
-3. Add safe public summaries for approved projects, patents, and startups without exposing confidential details.
+3. ~~Implement safe public summaries for approved projects, patents, and startups without exposing confidential details.~~
 4. Implement authorized binary uploads with the agreed 25 MiB per-file limit and private storage.
 5. Expand automated frontend/API workflow tests and verify dashboard/export permissions.
 6. Validate production deployment on the selected hosting target, including HTTPS, persistent storage, backups, and operations.

@@ -51,6 +51,8 @@ public class RecordService {
 				actor.id(),
 				kind,
 				request.title().trim(),
+				trimToNull(request.publicTitle()),
+				trimToNull(request.publicAbstract()),
 				request.ref().trim(),
 				request.status().trim(),
 				trimToNull(request.label()),
@@ -73,6 +75,8 @@ public class RecordService {
 		}
 		record.update(
 				request.title().trim(),
+		trimToNull(request.publicTitle()),
+		trimToNull(request.publicAbstract()),
 				request.ref().trim(),
 				request.status().trim(),
 				trimToNull(request.label()),
@@ -89,6 +93,7 @@ public class RecordService {
 				&& record.getValidation() != ProjectValidation.REJECTED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft or rejected records can be submitted.");
 		}
+		requirePublicTitle(record.getTitle(), record.getPublicTitle());
 		record.submit();
 		return toResponse(record);
 	}
@@ -134,6 +139,8 @@ public class RecordService {
 				record.getId(),
 				record.getOwnerId(),
 				record.getTitle(),
+				record.getPublicTitle(),
+				record.getPublicAbstract(),
 				record.getReference(),
 				record.getStatus(),
 				record.getLabel(),
@@ -168,5 +175,14 @@ public class RecordService {
 
 	private String trimToNull(String value) {
 		return value == null || value.isBlank() ? null : value.trim();
+	}
+
+	private void requirePublicTitle(String privateTitle, String publicTitle) {
+		if (publicTitle == null || publicTitle.isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A distinct public-safe title is required before submission.");
+		}
+		if (publicTitle.equalsIgnoreCase(privateTitle)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The public-safe title must differ from the private title.");
+		}
 	}
 }

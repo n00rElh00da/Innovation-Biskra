@@ -10,6 +10,8 @@ import jakarta.validation.constraints.Size;
 
 public record RecordWriteRequest(
 		@NotBlank @Size(max = 250) String title,
+		@Size(max = 250) String publicTitle,
+		@Size(max = 2000) String publicAbstract,
 		@NotBlank @Size(max = 120) String ref,
 		@NotBlank @Size(max = 80) String status,
 		@Size(max = 120) String label,

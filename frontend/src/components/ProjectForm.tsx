@@ -10,13 +10,16 @@ export function ProjectForm({ ownerId, initial, onSave }: { ownerId: string; ini
   return <form className="mb-10 grid gap-3" onSubmit={async e => {
     e.preventDefault(); const form = e.currentTarget, f = new FormData(form), s = (k: string) => String(f.get(k)).trim();
     try {
-      await onSave({ ownerId, title: s("title"), description: s("description"), objectives: s("objectives"), domain: s("domain"), faculty: s("faculty"), keywords: s("keywords"), supervisor: s("supervisor"), type: s("type"), date: s("date"), progress: s("progress") as Progress, team, files });
+      await onSave({ ownerId, title: s("title"), publicTitle: s("publicTitle") || undefined, publicAbstract: s("publicAbstract") || undefined, description: s("description"), objectives: s("objectives"), domain: s("domain"), faculty: s("faculty"), keywords: s("keywords"), supervisor: s("supervisor"), type: s("type"), date: s("date"), progress: s("progress") as Progress, team, files });
       if (!initial) { form.reset(); setTeam([]); setFiles([]); }
       setMsg("Saved.");
     } catch (x) { setMsg((x as Error).message); }
   }}>
     <h2 className="text-xl font-bold">{initial ? "Edit project" : "New project"}</h2>
     {input("title", "Title", true)}
+    <label className="block text-sm">Public-safe title (required before review)<input name="publicTitle" aria-label="Public-safe title" maxLength={250} defaultValue={initial?.publicTitle} className="field" /></label>
+    <label className="block text-sm">Public abstract (optional, up to 2,000 characters)<textarea name="publicAbstract" aria-label="Public abstract" maxLength={2000} defaultValue={initial?.publicAbstract} className="field" /></label>
+    <p className="text-sm">These separate fields are published automatically after approval. Do not copy confidential details from the private title or description.</p>
     <textarea name="description" aria-label="Description" placeholder="Description" required minLength={20} defaultValue={initial?.description} className="field" />
     {input("objectives", "Objectives")}{input("domain", "Domain", true)}{input("keywords", "Keywords, comma separated")}{input("faculty", "Faculty", true)}{input("supervisor", "Supervisor")}
     <select name="type" aria-label="Project type" defaultValue={initial?.type} className="field"><option>Invention</option><option>Prototype</option><option>Startup idea</option></select>

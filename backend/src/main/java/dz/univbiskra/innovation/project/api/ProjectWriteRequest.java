@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Size;
 
 public record ProjectWriteRequest(
 		@NotBlank @Size(max = 250) String title,
+		@Size(max = 250) String publicTitle,
+		@Size(max = 2000) String publicAbstract,
 		@NotBlank @Size(min = 20, max = 10000) String description,
 		@Size(max = 10000) String objectives,
 		@NotBlank @Size(max = 120) String domain,

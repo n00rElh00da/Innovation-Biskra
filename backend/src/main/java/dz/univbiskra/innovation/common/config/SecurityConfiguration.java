@@ -93,6 +93,7 @@ public class SecurityConfiguration {
 						.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
 						.sessionFixation(fixation -> fixation.changeSessionId()))
 				.authorizeHttpRequests(authorize -> authorize
+						.requestMatchers("/api/v1/public/innovations", "/api/v1/public/innovations/**").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
 						.requestMatchers("/api/v1/auth/me", "/api/v1/auth/logout").authenticated()

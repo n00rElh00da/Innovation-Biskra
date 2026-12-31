@@ -8,6 +8,8 @@ public record ProjectResponse(
 		UUID id,
 		UUID ownerId,
 		String title,
+		String publicTitle,
+		String publicAbstract,
 		String description,
 		String objectives,
 		String domain,
