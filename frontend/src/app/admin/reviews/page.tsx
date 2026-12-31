@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RecordQueue } from "@/components/Records";
 import { Shell } from "@/components/ui";
+import { AttachmentList } from "@/components/AttachmentList";
 import { projectService as service } from "@/services/projects";
 import type { Decision, Project } from "@/types";
 function Queue({ adminId }: { adminId: string }) {
@@ -22,6 +23,7 @@ function Queue({ adminId }: { adminId: string }) {
         <h2 className="font-bold">{p.title}</h2>
         <p>{p.faculty} · {p.domain} · applicant {p.ownerId}</p>
         <p className="my-2">{p.description}</p>
+        <AttachmentList files={p.files ?? []} />
         {p.history.map(h => <p key={h.at} className="text-sm">{h.decision} on {h.at.slice(0, 10)} by {h.adminId} {h.reason}</p>)}
         <textarea aria-label={`Rejection reason for ${p.title}`} placeholder="Reason (required to reject)" className="field my-2" />
         <div className="flex gap-2">

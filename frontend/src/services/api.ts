@@ -64,6 +64,31 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return response.json() as Promise<T>;
 }
 
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(url(path), {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "X-CSRF-TOKEN": await getCsrfToken(),
+    },
+    body,
+  });
+  if (!response.ok) throw await responseError(response);
+  return response.json() as Promise<T>;
+}
+
+export async function apiDownload(path: string): Promise<Blob> {
+  const response = await fetch(url(path), {
+    credentials: "include",
+    headers: { Accept: "application/octet-stream" },
+  });
+  if (!response.ok) throw await responseError(response);
+  return response.blob();
+}
+
 export async function apiCsv(path: string): Promise<Blob> {
   const response = await fetch(url(path), {
     credentials: "include",

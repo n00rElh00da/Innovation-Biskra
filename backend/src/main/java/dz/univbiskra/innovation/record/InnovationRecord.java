@@ -96,8 +96,7 @@ public class InnovationRecord {
 			String reference,
 			String status,
 			String label,
-			Map<String, String> details,
-			List<RecordFileMetadata> files) {
+			Map<String, String> details) {
 		this.id = id;
 		this.ownerId = ownerId;
 		this.kind = kind;
@@ -109,7 +108,6 @@ public class InnovationRecord {
 		this.label = label;
 		this.validation = ProjectValidation.DRAFT;
 		this.details = new LinkedHashMap<>(details);
-		this.files = new ArrayList<>(files);
 	}
 
 	@PrePersist
@@ -131,8 +129,7 @@ public class InnovationRecord {
 			String reference,
 			String status,
 			String label,
-			Map<String, String> details,
-			List<RecordFileMetadata> files) {
+			Map<String, String> details) {
 		this.title = title;
 		this.publicTitle = publicTitle;
 		this.publicAbstract = publicAbstract;
@@ -141,8 +138,6 @@ public class InnovationRecord {
 		this.label = label;
 		this.details.clear();
 		this.details.putAll(details);
-		this.files.clear();
-		this.files.addAll(files);
 	}
 
 	public void submit() {

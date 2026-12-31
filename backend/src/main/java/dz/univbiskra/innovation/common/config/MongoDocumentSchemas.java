@@ -61,6 +61,8 @@ final class MongoDocumentSchemas {
 						.append("checksum", new Document("bsonType", "string").append("pattern", "^[0-9a-fA-F]{64}$"))
 						.append("confidentiality", new Document("bsonType", "string")
 								.append("enum", List.of("PRIVATE", "RESTRICTED")))
+						.append("deletedAt", new Document("bsonType", "date"))
+						.append("deletedBy", uuidString())
 						.append("createdAt", new Document("bsonType", "date")));
 	}
 

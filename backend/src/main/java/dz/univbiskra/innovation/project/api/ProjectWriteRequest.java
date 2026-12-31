@@ -22,6 +22,5 @@ public record ProjectWriteRequest(
 		@NotNull LocalDate date,
 		@Size(max = 500) String keywords,
 		@Size(max = 150) String supervisor,
-		@Size(max = 50) List<@NotNull @Valid ProjectTeamMemberRequest> team,
-		@Size(max = 20) List<@NotNull @Valid ProjectFileRequest> files) {
+		@Size(max = 50) List<@NotNull @Valid ProjectTeamMemberRequest> team) {
 }

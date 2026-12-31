@@ -111,8 +111,7 @@ public class Project {
 			LocalDate date,
 			String keywords,
 			String supervisor,
-			List<ProjectTeamMember> team,
-			List<ProjectFileMetadata> files) {
+			List<ProjectTeamMember> team) {
 		this.id = id;
 		this.ownerId = ownerId;
 		this.title = title;
@@ -129,7 +128,6 @@ public class Project {
 		this.keywords = keywords;
 		this.supervisor = supervisor;
 		this.team = new ArrayList<>(team);
-		this.files = new ArrayList<>(files);
 	}
 
 	@PrePersist
@@ -157,8 +155,7 @@ public class Project {
 			LocalDate date,
 			String keywords,
 			String supervisor,
-			List<ProjectTeamMember> team,
-			List<ProjectFileMetadata> files) {
+			List<ProjectTeamMember> team) {
 		this.title = title;
 		this.publicTitle = publicTitle;
 		this.publicAbstract = publicAbstract;
@@ -173,8 +170,6 @@ public class Project {
 		this.supervisor = supervisor;
 		this.team.clear();
 		this.team.addAll(team);
-		this.files.clear();
-		this.files.addAll(files);
 		this.validation = ProjectValidation.DRAFT;
 	}
 

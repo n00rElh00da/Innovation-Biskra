@@ -1,5 +1,5 @@
 import { stages } from "@/types";
-import type { Project, ProjectService, Validation } from "@/types";
+import type { FileAttachment, Project, ProjectService, Validation } from "@/types";
 import { apiRequest, isApiMode } from "./api";
 import { toList } from "./toList";
 const domains = ["AgriTech", "Renewable Energy", "Health", "Water", "Materials"];
@@ -37,8 +37,8 @@ const mock: ProjectService = {
 };
 const http: ProjectService = {
   list: async () => toList<Project>(await apiRequest<unknown>("/projects")),
-  create: ({ ownerId: _ownerId, ...data }) => apiRequest<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
-  update: (id, { ownerId: _ownerId, ...data }) => apiRequest<Project>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  create: ({ ownerId: _ownerId, files: _files, ...data }) => apiRequest<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
+  update: (id, { ownerId: _ownerId, files: _files, ...data }) => apiRequest<Project>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   setProgress: (id, progress) => apiRequest<Project>(`/projects/${id}/progress`, { method: "PATCH", body: JSON.stringify({ progress }) }),
   submit: id => apiRequest<Project>(`/projects/${id}/submit`, { method: "POST" }),
   review: (id, { decision, reason }) => apiRequest<Project>(`/projects/${id}/reviews`, { method: "POST", body: JSON.stringify({ decision, reason }) }),

@@ -9,10 +9,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import dz.univbiskra.innovation.attachment.AttachmentService;
 import dz.univbiskra.innovation.auth.AccountAuthorization;
 import dz.univbiskra.innovation.auth.UserPrincipal;
 import dz.univbiskra.innovation.auth.UserRole;
-import dz.univbiskra.innovation.project.api.ProjectFileRequest;
 import dz.univbiskra.innovation.project.api.ProjectResponse;
 import dz.univbiskra.innovation.project.api.ProjectReviewRequest;
 import dz.univbiskra.innovation.project.api.ProjectTeamMemberRequest;
@@ -23,10 +23,15 @@ public class ProjectService {
 
 	private final ProjectRepository projects;
 	private final AccountAuthorization authorization;
+	private final AttachmentService attachments;
 
-	public ProjectService(ProjectRepository projects, AccountAuthorization authorization) {
+	public ProjectService(
+			ProjectRepository projects,
+			AccountAuthorization authorization,
+			AttachmentService attachments) {
 		this.projects = projects;
 		this.authorization = authorization;
+		this.attachments = attachments;
 	}
 
 	@Transactional(readOnly = true)
@@ -60,8 +65,7 @@ public class ProjectService {
 				request.date(),
 				trimToNull(request.keywords()),
 				trimToNull(request.supervisor()),
-				toTeam(request.team()),
-				toFiles(request.files()));
+				toTeam(request.team()));
 		return toResponse(projects.save(project));
 	}
 
@@ -82,8 +86,7 @@ public class ProjectService {
 				request.date(),
 				trimToNull(request.keywords()),
 				trimToNull(request.supervisor()),
-				toTeam(request.team()),
-				toFiles(request.files()));
+				toTeam(request.team()));
 		return toResponse(project);
 	}
 
@@ -167,9 +170,7 @@ public class ProjectService {
 				project.getTeam().stream()
 						.map(member -> new ProjectResponse.ProjectTeamMemberResponse(member.getName(), member.getRole()))
 						.toList(),
-				project.getFiles().stream()
-						.map(file -> new ProjectResponse.ProjectFileResponse(file.getName(), file.getSize()))
-						.toList(),
+				attachments.list("PROJECT", project.getId()),
 				project.getHistory().stream()
 						.map(review -> new ProjectResponse.ProjectReviewResponse(
 								review.getDecision(),
@@ -182,12 +183,6 @@ public class ProjectService {
 	private List<ProjectTeamMember> toTeam(List<ProjectTeamMemberRequest> team) {
 		return team == null ? List.of() : team.stream()
 				.map(member -> new ProjectTeamMember(member.name().trim(), member.role().trim()))
-				.toList();
-	}
-
-	private List<ProjectFileMetadata> toFiles(List<ProjectFileRequest> files) {
-		return files == null ? List.of() : files.stream()
-				.map(file -> new ProjectFileMetadata(file.name().trim(), file.size()))
 				.toList();
 	}
 

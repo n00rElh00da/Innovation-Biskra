@@ -11,11 +11,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import dz.univbiskra.innovation.attachment.AttachmentService;
 import dz.univbiskra.innovation.auth.AccountAuthorization;
 import dz.univbiskra.innovation.auth.UserPrincipal;
 import dz.univbiskra.innovation.auth.UserRole;
 import dz.univbiskra.innovation.project.ProjectValidation;
-import dz.univbiskra.innovation.record.api.RecordFileRequest;
 import dz.univbiskra.innovation.record.api.RecordResponse;
 import dz.univbiskra.innovation.record.api.RecordReviewRequest;
 import dz.univbiskra.innovation.record.api.RecordWriteRequest;
@@ -25,10 +25,15 @@ public class RecordService {
 
 	private final InnovationRecordRepository records;
 	private final AccountAuthorization authorization;
+	private final AttachmentService attachments;
 
-	public RecordService(InnovationRecordRepository records, AccountAuthorization authorization) {
+	public RecordService(
+			InnovationRecordRepository records,
+			AccountAuthorization authorization,
+			AttachmentService attachments) {
 		this.records = records;
 		this.authorization = authorization;
+		this.attachments = attachments;
 	}
 
 	@Transactional(readOnly = true)
@@ -56,8 +61,7 @@ public class RecordService {
 				request.ref().trim(),
 				request.status().trim(),
 				trimToNull(request.label()),
-				normalizeDetails(request.details()),
-				toFiles(request.files()));
+				normalizeDetails(request.details()));
 		return toResponse(records.save(record));
 	}
 
@@ -80,8 +84,7 @@ public class RecordService {
 				request.ref().trim(),
 				request.status().trim(),
 				trimToNull(request.label()),
-				normalizeDetails(request.details()),
-				toFiles(request.files()));
+				normalizeDetails(request.details()));
 		return toResponse(record);
 	}
 
@@ -146,9 +149,7 @@ public class RecordService {
 				record.getLabel(),
 				record.getValidation().toApiValue(),
 				Map.copyOf(record.getDetails()),
-				record.getFiles().stream()
-						.map(file -> new RecordResponse.RecordFileResponse(file.getName(), file.getSize()))
-						.toList(),
+				attachments.list(record.getKind().name(), record.getId()),
 				record.getHistory().stream()
 						.map(review -> new RecordResponse.RecordReviewResponse(
 								review.getDecision(),
@@ -165,12 +166,6 @@ public class RecordService {
 		Map<String, String> normalized = new LinkedHashMap<>();
 		details.forEach((key, value) -> normalized.put(key.trim(), value.trim()));
 		return normalized;
-	}
-
-	private List<RecordFileMetadata> toFiles(List<RecordFileRequest> files) {
-		return files == null ? List.of() : files.stream()
-				.map(file -> new RecordFileMetadata(file.name().trim(), file.size()))
-				.toList();
 	}
 
 	private String trimToNull(String value) {

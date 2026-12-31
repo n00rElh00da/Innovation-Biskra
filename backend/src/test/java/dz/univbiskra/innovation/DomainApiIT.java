@@ -4,17 +4,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +27,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import dz.univbiskra.innovation.auth.UserAccount;
 import dz.univbiskra.innovation.auth.UserAccountRepository;
@@ -34,6 +41,10 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DomainApiIT {
 
+	private static final Path STORAGE_ROOT = Path.of(
+			System.getProperty("java.io.tmpdir"),
+			"innovation-api-tests-" + UUID.randomUUID());
+
 	@LocalServerPort
 	private int port;
 
@@ -45,6 +56,23 @@ class DomainApiIT {
 
 	@Autowired
 	private ObjectMapper objectMapper;
+
+	@DynamicPropertySource
+	static void configureStorage(DynamicPropertyRegistry registry) {
+		registry.add("app.storage.root", STORAGE_ROOT::toString);
+	}
+
+	@AfterAll
+	static void removeTestFiles() throws Exception {
+		if (!java.nio.file.Files.exists(STORAGE_ROOT)) {
+			return;
+		}
+		try (var paths = java.nio.file.Files.walk(STORAGE_ROOT)) {
+			for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+				java.nio.file.Files.deleteIfExists(path);
+			}
+		}
+	}
 
 	@Test
 	void projectOwnershipAndAdminReviewAreEnforcedByTheServer() throws Exception {
@@ -279,6 +307,123 @@ class DomainApiIT {
 		assertEquals(404, anonymousGet("/api/v1/public/innovations/projects/" + rejectedId).statusCode());
 	}
 
+	@Test
+	void attachmentsAreValidatedPrivateAndAuthorizedForDownloadAndDeletion() throws Exception {
+		Actor owner = actor(UserRole.USER);
+		Actor other = actor(UserRole.USER);
+		Actor admin = actor(UserRole.ADMIN);
+		String projectId = json(owner.request("POST", "/api/v1/projects", projectBody(
+				"Attachment target",
+				"Project description is long enough for validation.",
+				null))).get("id").asText();
+		byte[] pdf = "%PDF-1.7\nprivate attachment".getBytes(StandardCharsets.US_ASCII);
+
+		HttpResponse<String> unsupported = owner.upload(
+				"/api/v1/projects/" + projectId + "/attachments",
+				"spoofed.pdf",
+				"application/pdf",
+				"not a pdf".getBytes(StandardCharsets.US_ASCII));
+		assertEquals(415, unsupported.statusCode());
+		assertEquals(400, owner.upload(
+				"/api/v1/projects/" + projectId + "/attachments",
+				"../unsafe.pdf",
+				"application/pdf",
+				pdf).statusCode());
+
+		HttpResponse<String> uploaded = owner.upload(
+				"/api/v1/projects/" + projectId + "/attachments",
+				"report.pdf",
+				"application/pdf",
+				pdf);
+		assertEquals(201, uploaded.statusCode());
+		JsonNode attachment = json(uploaded);
+		String attachmentId = attachment.get("id").asText();
+		assertEquals("report.pdf", attachment.get("name").asText());
+		assertEquals("application/pdf", attachment.get("contentType").asText());
+		assertFalse(uploaded.body().contains("storageKey"));
+		assertFalse(uploaded.body().contains("private-files"));
+
+		HttpResponse<String> projectList = owner.request("GET", "/api/v1/projects", null);
+		assertEquals(attachmentId, json(projectList).get(0).get("files").get(0).get("id").asText());
+		assertEquals(404, other.download("/api/v1/files/" + attachmentId + "/download").statusCode());
+
+		HttpResponse<byte[]> download = owner.download("/api/v1/files/" + attachmentId + "/download");
+		assertEquals(200, download.statusCode(), new String(download.body(), StandardCharsets.UTF_8));
+		assertEquals("application/pdf", download.headers().firstValue("Content-Type").orElseThrow());
+		assertEquals("nosniff", download.headers().firstValue("X-Content-Type-Options").orElseThrow());
+		assertTrue(download.headers().firstValue("Content-Disposition").orElseThrow().contains("attachment"));
+		assertEquals(new String(pdf, StandardCharsets.US_ASCII),
+				new String(download.body(), StandardCharsets.US_ASCII));
+		assertEquals(200, admin.download("/api/v1/files/" + attachmentId + "/download").statusCode());
+
+		for (String kind : List.of("patents", "startups")) {
+			String recordId = json(owner.request(
+					"POST",
+					"/api/v1/" + kind,
+					recordBody("Private " + kind, "Private reference", "Draft", Map.of())))
+					.get("id").asText();
+			HttpResponse<String> recordAttachment = owner.upload(
+					"/api/v1/" + kind + "/" + recordId + "/attachments",
+					"record-attachment.pdf",
+					"application/pdf",
+					pdf);
+			assertEquals(201, recordAttachment.statusCode());
+			JsonNode recordWithAttachment = json(owner.request(
+					"GET", "/api/v1/" + kind + "/" + recordId, null));
+			assertEquals(json(recordAttachment).get("id").asText(),
+					recordWithAttachment.get("files").get(0).get("id").asText());
+			assertEquals(200, owner.download(
+					"/api/v1/files/" + json(recordAttachment).get("id").asText() + "/download").statusCode());
+		}
+
+		assertEquals(404, other.request("DELETE", "/api/v1/files/" + attachmentId, null).statusCode());
+		assertEquals(204, owner.request("DELETE", "/api/v1/files/" + attachmentId, null).statusCode());
+		assertEquals(404, owner.download("/api/v1/files/" + attachmentId + "/download").statusCode());
+
+		String publicationMarker = UUID.randomUUID().toString();
+		Map<String, Object> publishableBody = projectBody(
+				"Confidential project " + publicationMarker,
+				"Private technical description for the project.",
+				null);
+		publishableBody.put("publicTitle", "Public project " + publicationMarker);
+		String publishableId = json(owner.request("POST", "/api/v1/projects", publishableBody))
+				.get("id").asText();
+		HttpResponse<String> publishedAttachment = owner.upload(
+				"/api/v1/projects/" + publishableId + "/attachments",
+				"private-file-marker.pdf",
+				"application/pdf",
+				pdf);
+		String publishedAttachmentId = json(publishedAttachment).get("id").asText();
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/projects/" + publishableId + "/submit", Map.of()).statusCode());
+		assertEquals(200, admin.request(
+				"POST",
+				"/api/v1/projects/" + publishableId + "/reviews",
+				Map.of("decision", "Approved")).statusCode());
+		assertEquals(200, owner.download(
+				"/api/v1/files/" + publishedAttachmentId + "/download").statusCode());
+		HttpResponse<String> publicSummary = anonymousGet(
+				"/api/v1/public/innovations/projects/" + publishableId);
+		assertEquals(200, publicSummary.statusCode());
+		assertFalse(publicSummary.body().contains(publishedAttachmentId));
+		assertFalse(publicSummary.body().contains("private-file-marker.pdf"));
+
+		String submittedProjectId = json(owner.request(
+				"POST",
+				"/api/v1/projects",
+				projectBody("Submitted project", "A second description that is long enough.", null)))
+				.get("id").asText();
+		assertEquals(200, owner.request(
+				"POST", "/api/v1/projects/" + submittedProjectId + "/submit", Map.of()).statusCode());
+		assertEquals(409, owner.upload(
+				"/api/v1/projects/" + submittedProjectId + "/attachments",
+				"report.pdf",
+				"application/pdf",
+				pdf).statusCode());
+
+		assertEquals(401, anonymousGet("/api/v1/files/" + attachmentId + "/download").statusCode());
+	}
+
 	private Actor actor(UserRole role) throws Exception {
 		UUID id = UUID.randomUUID();
 		String email = role.name().toLowerCase() + "." + id + "@example.dz";
@@ -313,7 +458,6 @@ class DomainApiIT {
 		body.put("type", "Prototype");
 		body.put("date", "2026-12-31");
 		body.put("team", new Object[] { Map.of("name", "External collaborator", "role", "Engineer") });
-		body.put("files", new Object[0]);
 		if (spoofOwnerId != null) {
 			body.put("ownerId", spoofOwnerId);
 		}
@@ -331,8 +475,7 @@ class DomainApiIT {
 				"publicAbstract", "A brief public overview.",
 				"ref", ref,
 				"status", status,
-				"details", details,
-				"files", new Object[0]);
+				"details", details);
 	}
 
 	private JsonNode json(HttpResponse<String> response) throws Exception {
@@ -392,6 +535,38 @@ class DomainApiIT {
 				request.header("X-CSRF-TOKEN", csrf);
 			}
 			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+
+		private HttpResponse<String> upload(
+				String path,
+				String filename,
+				String contentType,
+				byte[] content) throws Exception {
+			String boundary = "InnovationBoundary" + UUID.randomUUID();
+			ByteArrayOutputStream body = new ByteArrayOutputStream();
+			body.write(("--" + boundary + "\r\n"
+					+ "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
+					+ "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+			body.write(content);
+			body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+			String csrfToken = json(request("GET", "/api/v1/auth/csrf", null)).get("token").asText();
+			HttpRequest request = HttpRequest.newBuilder()
+					.uri(URI.create("http://127.0.0.1:" + port + path))
+					.header("Accept", "application/json")
+					.header("Content-Type", "multipart/form-data; boundary=" + boundary)
+					.header("X-CSRF-TOKEN", csrfToken)
+					.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+					.build();
+			return client.send(request, HttpResponse.BodyHandlers.ofString());
+		}
+
+		private HttpResponse<byte[]> download(String path) throws Exception {
+			HttpRequest request = HttpRequest.newBuilder()
+					.uri(URI.create("http://127.0.0.1:" + port + path))
+					.header("Accept", "application/octet-stream")
+					.GET()
+					.build();
+			return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
 		}
 	}
 }

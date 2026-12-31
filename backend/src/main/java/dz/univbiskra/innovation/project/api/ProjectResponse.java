@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import dz.univbiskra.innovation.attachment.AttachmentResponse;
+
 public record ProjectResponse(
 		UUID id,
 		UUID ownerId,
@@ -21,13 +23,10 @@ public record ProjectResponse(
 		String keywords,
 		String supervisor,
 		List<ProjectTeamMemberResponse> team,
-		List<ProjectFileResponse> files,
+		List<AttachmentResponse> files,
 		List<ProjectReviewResponse> history) {
 
 	public record ProjectTeamMemberResponse(String name, String role) {
-	}
-
-	public record ProjectFileResponse(String name, long size) {
 	}
 
 	public record ProjectReviewResponse(String decision, UUID adminId, String at, String reason) {

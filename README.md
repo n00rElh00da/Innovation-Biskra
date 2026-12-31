@@ -2,7 +2,7 @@
 
 Innovation Biskra is a university innovation-platform project. It is intended to help users register project ideas, track their progress, and submit projects, patents, and startups for administrative review. Approved records are intended to appear in a public directory while confidential information remains private.
 
-> **Project status:** Implementation phase 3 is complete. API mode publishes allowlisted summaries for approved projects, patents, and startups; public DTOs are separate from confidential record DTOs. Binary file uploads, broader automated workflows, and production deployment are still pending. This project is not production-ready.
+> **Project status:** Implementation phases 1–4 are complete. API mode supports authenticated, private attachments for projects, patents, and startups; only allowlisted summaries of approved records are public. Broader automated workflow coverage and deployment validation remain pending. This project is not production-ready.
 
 ## What the platform is designed to do
 
@@ -34,19 +34,19 @@ These workflows are being implemented in phases; see the status table below for 
 - Approval automatically publishes only an allowlisted summary when a distinct public-safe title was supplied before submission. A separate optional public abstract is shown only when supplied.
 - Private working titles, full descriptions, technical specifications, reports, contact details, patent filing data, and attachments remain private, including after approval.
 - Users can view/export only their own authorized data; administrators can view/export institution-wide data.
-- The planned per-file upload limit is 25 MiB.
+- Each private attachment is limited to 25 MiB; only signature-checked PDF, PNG, and JPEG files are accepted.
 
 ## Current implementation
 
 | Area | Available now |
 |---|---|
-| Frontend | Next.js App Router screens support selectable browser mock mode and API mode. API mode uses backend sessions for authentication, profiles, private records, reviews, dashboards, authorized CSV exports, and safe public summaries. |
-| Backend | Java 21 / Spring Boot 4.2.1 implements session authentication, `USER`/`ADMIN` authorization, profile/domain APIs, server-selected safe public projections, dashboard metrics, exports, health endpoints, safe errors, and OpenAPI. |
-| Database | PostgreSQL/Flyway stores accounts, private records, distinct public titles/abstracts, review history, and JDBC sessions. MongoDB connection/schema foundations remain available for document-oriented data. |
-| Tests | Backend unit and Testcontainers integration tests cover authentication, profile updates, domain ownership, reviews, dashboards, exports, and public-field isolation. Integration tests require Docker Engine. |
+| Frontend | Next.js App Router screens support selectable browser mock mode and API mode. API mode uses backend sessions for authentication, profiles, private records, reviews, private attachment upload/download, dashboards, authorized CSV exports, and safe public summaries. |
+| Backend | Java 21 / Spring Boot 4.2.1 implements session authentication, `USER`/`ADMIN` authorization, domain APIs, private attachment upload/download/deletion, safe public projections, dashboard metrics, exports, health endpoints, safe errors, and OpenAPI. |
+| Database and files | PostgreSQL/Flyway stores accounts, private records, review history, and JDBC sessions. MongoDB stores attachment metadata; file bytes are stored under a configurable private filesystem root. |
+| Tests | Backend unit and Testcontainers integration tests cover authentication, domain ownership, reviews, dashboard/export scopes, public-field isolation, upload validation, attachment authorization, and download headers. Integration tests require Docker Engine. |
 | Production deployment | Not implemented. There is no production Compose stack, Nginx configuration, or systemd service yet. |
 
-The API public directory returns only approved, allowlisted summaries and excludes legacy approved records until they have a separate public-safe title. API-mode file inputs remain disabled; attachment fields are metadata only and do not store file bytes. Use API mode for multi-user workflows, but do not expose the service as production-ready until upload, broader workflow-test, and deployment phases are complete.
+The API public directory returns only approved, allowlisted summaries and excludes legacy approved records until they have a separate public-safe title. API-mode attachments are private even after approval; only the owner or an administrator can access them. Uploads and deletion are limited to draft or rejected records. Use API mode for multi-user workflows, but do not expose the service as production-ready until broader workflow tests and deployment validation are complete.
 
 ## Technology
 
@@ -152,7 +152,7 @@ When the backend is running:
 - OpenAPI JSON: [http://localhost:8000/api/openapi](http://localhost:8000/api/openapi)
 - Swagger UI: [http://localhost:8000/api/docs](http://localhost:8000/api/docs)
 
-The API documentation is served at `/api/openapi`; it includes the currently implemented authentication, profile, project, patent/startup, review, dashboard, and export endpoints. Public-safe publication and binary upload endpoints are not available yet.
+The API documentation is served at `/api/openapi`; it includes the currently implemented authentication, profile, project, patent/startup, review, dashboard, export, public-safe publication, and attachment endpoints.
 
 ## Build and test the backend
 
@@ -200,7 +200,7 @@ docs/
 1. ~~Implement authentication and server-side authorization.~~
 2. ~~Implement domain APIs and connect the frontend.~~
 3. ~~Implement safe public summaries for approved projects, patents, and startups without exposing confidential details.~~
-4. Implement authorized binary uploads with the agreed 25 MiB per-file limit and private storage.
+4. ~~Implement authorized binary uploads with the agreed 25 MiB per-file limit and private storage.~~
 5. Expand automated frontend/API workflow tests and verify dashboard/export permissions.
 6. Validate production deployment on the selected hosting target, including HTTPS, persistent storage, backups, and operations.
 

@@ -1,8 +1,8 @@
 # Innovation Biskra backend
 
-This is the Java 21 / Spring Boot 4.2.1 backend. It provides immediate user registration, password authentication, server-side sessions, `USER` and `ADMIN` authorities, profiles, projects, patents, startups, review workflows, scoped dashboards and CSV exports, safe public summary endpoints, Flyway-managed PostgreSQL schemas, MongoDB document validators and indexes, health endpoints, safe problem responses, request correlation IDs, and generated OpenAPI documentation.
+This is the Java 21 / Spring Boot 4.2.1 backend. It provides immediate user registration, password authentication, server-side sessions, `USER` and `ADMIN` authorities, profiles, projects, patents, startups, review workflows, scoped dashboards and CSV exports, safe public summary endpoints, private attachment APIs, Flyway-managed PostgreSQL schemas, MongoDB document validators and indexes, health endpoints, safe problem responses, request correlation IDs, and generated OpenAPI documentation.
 
-The frontend directory consumes summary-only public routes. Binary file storage/uploads (25 MiB per-file target), broader frontend workflow automation, and production deployment validation remain pending. Attachment fields currently store metadata only. Legacy approved records without a separate public title are excluded from publication. Do not treat the application as production-ready until the remaining upload, testing, and deployment phases are complete.
+Attachment bytes are stored on a private filesystem; MongoDB holds their metadata. Uploads are capped at 25 MiB per file and currently accept signature-checked PDF, PNG, and JPEG files. Broader frontend workflow automation and production deployment validation remain pending. Legacy approved records without a separate public title are excluded from publication. Do not treat the application as production-ready until the remaining testing and deployment phases are complete.
 
 ## Requirements
 
@@ -24,11 +24,14 @@ Configure these environment variables before starting the backend:
 | `SERVER_PORT` | HTTP port; defaults to `8000` |
 | `SPRING_PROFILES_ACTIVE` | Use `prod` in a container; local is the default profile |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact browser origins; local defaults to `http://localhost:3000` |
+| `FILE_STORAGE_ROOT` | Private attachment directory; defaults to `./var/private-files` from the backend process working directory. Required with the `prod` profile and must point to persistent private storage. |
 | `SESSION_TIMEOUT` | Server-side session lifetime; defaults to `30m` |
 | `SESSION_COOKIE_SECURE` | Secure-cookie flag; defaults to `false` locally and is always `true` with the `prod` profile |
 | `SESSION_COOKIE_SAME_SITE` | Session-cookie SameSite value; defaults to `lax` |
 
 The application uses Flyway for PostgreSQL DDL and validates Hibernate mappings; it never uses Hibernate schema update. Database credentials must be supplied through the environment or deployment secrets, not committed to source.
+
+For production, set `FILE_STORAGE_ROOT` to a mounted persistent directory not served by the frontend or reverse proxy. The `prod` profile fails to start if this value is missing. Set the reverse proxy's request-body limit above 25 MiB (for example, at least 26 MiB) to allow multipart overhead; Spring enforces 25 MiB per file and 26 MiB per request.
 
 ## Authentication API
 
@@ -76,10 +79,15 @@ All routes use the `/api/v1` base path. Unless marked public, they require a sig
 | `GET /exports/{projects\|patents\|startups}.csv` | Authenticated | Export data in the current user's authorization scope |
 | `GET /public/innovations` | Public | Paginated, allowlisted summaries of approved projects, patents, and startups |
 | `GET /public/innovations/{projects\|patents\|startups}/{id}` | Public | One approved public summary; no private detail fields |
+| `POST /{projects\|patents\|startups}/{id}/attachments` | Owner or admin | Upload one multipart field named `file`; allowed only for draft/rejected records |
+| `GET /files/{id}/download` | Owner or admin | Stream an attachment with safe download headers; access is logged |
+| `DELETE /files/{id}` | Owner or admin | Tombstone attachment metadata and remove bytes; allowed only for draft/rejected records |
 
 Project and record writes have separate `publicTitle` and optional `publicAbstract` fields. A nonblank public title different from the private title is required before submission. Approval automatically makes the allowlisted summary public. The summary includes only its ID, record type, public title, optional public abstract, and project domain/faculty/category; internal titles, full descriptions, collaborators, patent filing data, startup details, review history, and attachments are omitted. Existing approved records without a public-safe title remain private.
 
 The public listing accepts `type`, `domain`, `faculty`, `q`, `page`, and `size` filters. Public list/detail queries select only summary projections from approved records; no public detailed CSV endpoint is provided. CSV clients must send `Accept: text/csv`. Project CSV supports optional `faculty`, `domain`, `type`, `validation`, `from`, and `to` filters. Dashboard and private export scopes are enforced server-side.
+
+Attachment metadata responses expose only `id`, `name`, `size`, `contentType`, and `uploadedAt`; storage keys and filesystem paths are never returned. Attachments remain private after approval. Deletion is limited to draft/rejected records, leaves a tombstone (`deletedAt`, `deletedBy`) for traceability, and removes the stored bytes immediately.
 
 ## Run and test
 
@@ -88,6 +96,7 @@ From this directory in PowerShell:
 ```powershell
 $env:DB_PASSWORD = '<local-password>'
 $env:MONGODB_URI = 'mongodb://localhost:27017/innovation'
+$env:FILE_STORAGE_ROOT = '.\var\private-files'
 .\mvnw.cmd test
 .\mvnw.cmd spring-boot:run
 ```
@@ -95,7 +104,7 @@ $env:MONGODB_URI = 'mongodb://localhost:27017/innovation'
 Run the Testcontainers-backed PostgreSQL/MongoDB integration tests when Docker is available:
 
 ```powershell
-.\mvnw.cmd -Pintegration-tests failsafe:integration-test failsafe:verify
+.\mvnw.cmd -Pintegration-tests test failsafe:integration-test failsafe:verify
 ```
 
 The API document is served at `/api/openapi` and Swagger UI at `/api/docs`. Actuator exposes only `/actuator/health` and `/actuator/info`; health details are suppressed.
